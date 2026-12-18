@@ -35,9 +35,9 @@ Browser (static HTML/CSS/JS, Vercel)
 | Part | Where | Notes |
 |---|---|---|
 | Front end | root `*.html`, `*.js`, `*.css` | No framework, no build step. Charts are hand-made SVG with a table alternative and tooltips. |
-| API routes | [`api/`](api) | Keys live only in Vercel environment variables ([`.env.example`](.env.example) lists the names). Each action needs the app's own button, validates input on the server and is idempotent where it creates something. |
+| API routes | [`api/`](api) | Keys live only in Vercel environment variables ([`.env.example`](.env.example) lists the names). A shared guard ([`api/_guard.js`](api/_guard.js)) only answers requests from the app and rate-limits each visitor; every route validates input on the server and is idempotent where it creates something. |
 | Database | [`supabase/schema.sql`](supabase/schema.sql), [`seed.sql`](supabase/seed.sql) | Every table has RLS on and **no** policies, so the public key reads and writes nothing directly. |
-| Edge functions | [`supabase/functions/`](supabase/functions) | `tracker-read`, `tracker-edit`, `tracker-decisions`, `tracker-results`, `track-prices`. They hold the service-role key. |
+| Edge functions | [`supabase/functions/`](supabase/functions) | `tracker-read`, `tracker-edit`, `tracker-decisions`, `tracker-results`, `track-prices`, `agent-save`. They hold the service-role key; `agent-save` also requires a shared secret. |
 | n8n agent | [`docs/N8N.md`](docs/N8N.md) | Three webhooks, decision tree with a Switch, fixed save nodes. |
 | Reference file for the agent | [`guide/trip-guide.md`](guide/trip-guide.md) | Rules R1 and R2, version 2. |
 
@@ -48,7 +48,7 @@ Browser (static HTML/CSS/JS, Vercel)
 * **Course demos are tucked away** under *More tools* on the Tracked page so a visitor sees the fares first.
 
 ## Run it yourself
-1. Create a Supabase project. Run [`supabase/schema.sql`](supabase/schema.sql), then [`seed.sql`](supabase/seed.sql). Deploy the five functions in `supabase/functions` and set the secret `SERPAPI_KEY`.
+1. Create a Supabase project. Run [`supabase/schema.sql`](supabase/schema.sql), then [`seed.sql`](supabase/seed.sql). Deploy the six functions in `supabase/functions` and set the secrets `SERPAPI_KEY` and `AGENT_SAVE_SECRET` (same value as `N8N_WEBHOOK_SECRET`).
    (`schema.sql` was reconstructed from the live database; review it before running it on a project that already has data.)
 2. Import the app into Vercel (framework: *Other*, no build command). Add the variables from [`.env.example`](.env.example).
    Point the `FEED`/`ANON` constants in `api/*.js` and the Supabase URL in the page scripts at your project (search for `csrskpnjarpvpkgdpcww`).
@@ -56,8 +56,10 @@ Browser (static HTML/CSS/JS, Vercel)
 
 ## Quality and honesty
 A full production-readiness audit (24 checks across data, software, AI and the agent) is in [`docs/AUDIT.md`](docs/AUDIT.md), with a scorecard,
-the evidence and **ten GitHub issues** for everything that failed. Two **high** issues are still open (public-key write path in
-`save_agent_result`, and API routes gated only by a visible header), so the honest decision is *go as a course demo, no-go for real users*.
+the evidence and **ten GitHub issues** for everything that failed. The two **high** findings were then **fixed and re-tested**:
+the n8n save now goes through a secret-protected edge function and the public key can no longer write ([#2](../../issues/2)), and every API route only
+answers requests from the app itself and is rate-limited ([#4](../../issues/4)). What is left are medium and low issues, listed openly.
+The audit states one residual risk plainly: without user accounts, a script that forges the `Origin` header is limited by the rate limit but not blocked.
 The Supabase *anon* key appears in the page code on purpose: it is a public key and, with RLS on and no policies, cannot read or write tables.
 
 ## Data and credits

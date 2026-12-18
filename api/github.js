@@ -5,6 +5,7 @@ const API = 'https://api.github.com';
 const REPO = () => process.env.GITHUB_REPO || 'kamylmamri2006/data_visualization';
 
 module.exports = async function handler(req, res) {
+  if (require('./_guard')(req, res, { name: 'github', limit: 10 })) return;
   res.setHeader('Cache-Control', 'no-store');
   res.setHeader('X-Content-Type-Options', 'nosniff');
   const token = process.env.GITHUB_TOKEN, repo = REPO();

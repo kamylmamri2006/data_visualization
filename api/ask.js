@@ -17,6 +17,7 @@ const CONTEXT = `Fare/time is my flight-price tracker. It watches one-way econom
 const INSTRUCTIONS = `Answer only questions about the KPIs above, using only the numbers in the table. Never invent numbers and never predict the future. Keep units ($ for dollars, % for percent). If a question is about anything else (weather, future prices, other cities, other topics), reply exactly: "I can only answer questions about my tracked trips: lowest fare today, change vs 7 days ago, price range, budget status, flights within budget and days under budget." Answer in two sentences at most. If the user asks a follow-up like "and Chicago?", use the previous messages to understand it.`;
 
 module.exports = async function handler(req, res) {
+  if (require('./_guard')(req, res, { name: 'ask', limit: 20 })) return;
   res.setHeader('Cache-Control', 'no-store');
   res.setHeader('X-Content-Type-Options', 'nosniff');
   const key = (process.env.GEMINI_API_KEY || '').trim();

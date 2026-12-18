@@ -23,6 +23,7 @@ function slim(o) {
 }
 
 module.exports = async function handler(req, res) {
+  if (require('./_guard')(req, res, { name: 'search', limit: 10 })) return;
   res.setHeader('X-Content-Type-Options', 'nosniff');
   if (req.method !== 'GET') { res.setHeader('Allow', 'GET'); return res.status(405).json({ error: 'Method not allowed' }); }
   const q = req.query || {};

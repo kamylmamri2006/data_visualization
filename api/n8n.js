@@ -3,6 +3,7 @@
 const crypto = require('crypto');
 
 module.exports = async function handler(req, res) {
+  if (require('./_guard')(req, res, { name: 'n8n', limit: 10 })) return;
   res.setHeader('Cache-Control', 'no-store');
   res.setHeader('X-Content-Type-Options', 'nosniff');
   const url = (process.env.N8N_WEBHOOK_URL || '').trim(), secret = (process.env.N8N_WEBHOOK_SECRET || '').trim();

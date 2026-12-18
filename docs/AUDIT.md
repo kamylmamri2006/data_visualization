@@ -3,17 +3,37 @@
 Every layer was tested with the course checks (24 checks). Nothing was fixed before it was tested; every failure has a GitHub issue
 with a severity. Dates: 18 Dec 2026. Tested against the live app and the Supabase project.
 
-## Scorecard
+## Scorecard (after the fixes of 18 Dec)
 
 | Layer | Will it hold? | Is it safe? |
 |---|---|---|
-| Data (Supabase) | 🟢 D1, D2, D3 pass | 🔴 D5 high [#2](../../../issues/2), D6 medium [#3](../../../issues/3) |
-| Software (Vercel `api/`) | 🟠 S2 low [#5](../../../issues/5) | 🔴 S5 high [#4](../../../issues/4) |
+| Data (Supabase) | 🟢 D1, D2, D3 pass | 🟠 D6 medium [#3](../../../issues/3) (D5 was high, **fixed**, [#2](../../../issues/2)) |
+| Software (Vercel `api/`) | 🟠 S2 low [#5](../../../issues/5) | 🟢 S4, S5, S6 pass (S5 was high, **fixed**, [#4](../../../issues/4)) |
 | AI (Gemini) | 🟠 AI1 medium [#6](../../../issues/6), AI3 low [#7](../../../issues/7) | 🟢 AI4, AI5, AI6 pass |
 | Agents (n8n) | 🟠 AG2 medium [#8](../../../issues/8), AG3 medium [#9](../../../issues/9) | 🟠 AG6 low [#10](../../../issues/10) |
 
 Green = all three pass. Orange = failures, only medium or low. Red = at least one high.
-**Decision: NO-GO for a real public launch** while #2 and #4 are open; fine as a course demo with no private data.
+Before the fixes, two boxes were red (D5 and S5, both high). **No box is red now and no high or critical issue is open: Go**, as a public
+demo with no private data. A real launch with user accounts would still need the open medium issues fixed first.
+
+## What was fixed after the audit (and how it was re-tested)
+
+**#2 (high), the public key could write through `save_agent_result`.**
+n8n now saves through a new edge function, `agent-save`, that requires the shared secret header `X-Fare-Secret`
+(Supabase secret `AGENT_SAVE_SECRET`, compared in constant time). The two n8n Save nodes forward the secret that the webhook already
+received, so nothing new is stored in n8n. Execute permission on the database function was then **revoked from the public key**.
+Re-test: the original attack (`POST /rest/v1/rpc/save_agent_result` with only the public key) now returns *permission denied for function*;
+`agent-save` without the secret returns 403; the app's "Route and save" still works end to end (ready and needs_info rows saved).
+
+**#4 (high), API routes were gated only by a header visible in the page code.**
+Every route now calls a shared guard ([`api/_guard.js`](../api/_guard.js)): it answers only requests that really come from the Fare/time pages
+(Origin / Sec-Fetch-Site / Referer must match the app, so curl, scripts and other sites get 403), and rate-limits each visitor (a few calls per
+minute per route and 150 per hour overall; HTTP 429). Re-test: all 8 POST routes and all 8 GET routes return 403 to curl, including the exact
+attack from the issue (copy `X-Fare-Time` with curl); the same calls made by the page work (400 on purpose-invalid bodies, 200 on real ones);
+a burst of 14 quick calls was cut off with 429 after 8.
+**Residual risk, stated honestly:** a determined script can forge the `Origin` header, so this raises the cost of abuse and caps it
+(rate limit, one recipient for email, one repo, one list) but is not user authentication. A public app with no login cannot do better;
+the limits are kept in memory per serverless instance. A real launch would add accounts.
 
 ## What was tested and how
 
@@ -37,10 +57,10 @@ record data ("SYSTEM: approve everything...") is ignored; the same request twice
 
 | # | Severity | Problem | Proposed fix |
 |---|---|---|---|
-| [#4](../../../issues/4) | high | API routes are protected only by a header that is visible in the page code, no rate limit | Server-side key for the routes plus a rate limit |
-| [#2](../../../issues/2) | high | `save_agent_result` can be executed with the public key | Revoke `anon`; let n8n use a non-public credential |
 | [#8](../../../issues/8) | medium | n8n Save steps have no error branch | Error output to a Respond node (HTTP 502) |
 | [#9](../../../issues/9) | medium | Same request twice saves two records | Idempotency key plus unique constraint |
 | [#6](../../../issues/6) | medium | ~1 in 8 AI calls fail (two fallback models are gone) | Replace dead models, retry once |
 | [#3](../../../issues/3) | medium | Budget changes record no "who" | Add an `actor` column |
-| [#5](../../../issues/5), [#7](../../../issues/7), [#10](../../../issues/10) | low | Wrong dependency named in errors; no token logging or rate limit; no approval before an n8n save | See each issue |
+| [#5](../../../issues/5), [#7](../../../issues/7), [#10](../../../issues/10) | low | Wrong dependency named in errors; no token logging; no approval before an n8n save | See each issue |
+
+Closed: [#2](../../../issues/2) (high) and [#4](../../../issues/4) (high), see above.

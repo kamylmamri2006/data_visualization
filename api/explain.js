@@ -6,6 +6,7 @@ const MODELS = ['gemini-flash-lite-latest', 'gemini-2.5-flash-lite', 'gemini-2.0
 const INSTRUCTION = 'You explain dashboard figures to a business reader. Use only the figures provided and keep their units. In up to three sentences, describe what changed and suggest one possible reason, clearly labelled as a hypothesis. End with one thing the reader could check.';
 
 module.exports = async function handler(req, res) {
+  if (require('./_guard')(req, res, { name: 'explain', limit: 20 })) return;
   res.setHeader('Cache-Control', 'no-store');
   res.setHeader('X-Content-Type-Options', 'nosniff');
   const key = (process.env.GEMINI_API_KEY || '').trim();

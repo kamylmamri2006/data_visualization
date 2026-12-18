@@ -17,8 +17,8 @@ Route Webhook
   -> Route Agent  (Gemini + ONE tool: GET the guide file; system message: read the guide, apply the named rule, return rule id + result)
   -> Validate result  (Code node: JSON must have status ready|needs_info, rule_id, reason; needs_info also needs a question; else status "error")
   -> Route by status  (Switch node, 3 outputs)
-        ready      -> Build final record -> Save final record (HTTP POST to Supabase function save_agent_result) -+
-        needs_info -> Build draft + question -> Save draft (same function)                                       -+-> Respond saved
+        ready      -> Build final record -> Save final record (HTTP POST to the agent-save edge function) -+
+        needs_info -> Build draft + question -> Save draft (same function)                      -+-> Respond saved
         error      -> Respond error (HTTP 422, nothing is saved)
 ```
 
@@ -30,8 +30,11 @@ Route Webhook
 ## Credentials in n8n (values are not stored here)
 1. Google Gemini (PaLM) API key: used by the three model nodes.
 2. Header Auth (`X-Fare-Secret`): protects the three webhooks.
-3. Supabase credential (public anon key): used only by the two Save nodes to call `save_agent_result`.
+3. Supabase credential (public anon key): used by the two Save nodes only to reach the `agent-save` edge function (Supabase requires a JWT).
+   The write itself is authorised by the `X-Fare-Secret` header, which the Save nodes forward from the incoming webhook request
+   (`{{ $('Route Webhook').first().json.headers['x-fare-secret'] }}`), so no extra secret is stored in n8n. The edge function compares it, in constant time,
+   with the Supabase secret `AGENT_SAVE_SECRET`, then calls `save_agent_result` with the service role. The public key can no longer execute that function.
 
 ## Known weaknesses found in the Session 6 audit
-No error branch on the Save nodes (issue #8), a repeated request saves a second row (#9), no approval step before writing (#10),
-and the save function accepts the public key (#2). See [AUDIT.md](AUDIT.md).
+No error branch on the Save nodes (issue #8), a repeated request saves a second row (#9) and no approval step before writing (#10).
+The save function used to accept the public key (#2): **fixed**, see above. See [AUDIT.md](AUDIT.md).

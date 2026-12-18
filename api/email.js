@@ -4,6 +4,7 @@
 const mask = e => (e ? e.replace(/^(.)[^@]*(@.*)$/, '$1•••$2') : null);
 
 module.exports = async function handler(req, res) {
+  if (require('./_guard')(req, res, { name: 'email', limit: 10 })) return;
   res.setHeader('Cache-Control', 'no-store');
   res.setHeader('X-Content-Type-Options', 'nosniff');
   const key = process.env.RESEND_API_KEY;

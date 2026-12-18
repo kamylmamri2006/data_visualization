@@ -16,6 +16,7 @@ Rules: use only the numbers provided, keep their units, never invent numbers, la
 Reply with ONLY a JSON array, one object per observation, in the same order: [{"tripId": number, "action": "email"|"budget"|"task"|"issue", "title": string, "body": string, "newBudget": number or null, "rationale": string (one sentence: why this action)}]`;
 
 module.exports = async function handler(req, res) {
+  if (require('./_guard')(req, res, { name: 'suggest', limit: 20 })) return;
   res.setHeader('Cache-Control', 'no-store');
   res.setHeader('X-Content-Type-Options', 'nosniff');
   if (req.method !== 'GET') { res.setHeader('Allow', 'GET'); return res.status(405).json({ error: 'Method not allowed' }); }

@@ -274,8 +274,10 @@ revoke execute on function public.tracker_begin_run(), public.tracker_save(bigin
 grant  execute on function public.tracker_begin_run(), public.tracker_save(bigint,integer,jsonb), public.tracker_finish_run(bigint,integer,integer,text),
   public.tracker_dashboard(), public.tracker_set_budget(integer,integer,numeric,numeric,text,text), public.tracker_record_decision(jsonb),
   public.tracker_list_decisions(), public.read_agent_results(uuid) to service_role;
--- KNOWN LIMITATION (GitHub issue #2): n8n calls this one with the public anon key, so anon can execute it.
-grant  execute on function public.save_agent_result(text,text,text,text,text,text,jsonb) to anon, authenticated, service_role;
+-- FIXED (GitHub issue #2): save_agent_result is service_role only. n8n saves through the agent-save edge function,
+-- which checks the shared secret header X-Fare-Secret (Supabase secret AGENT_SAVE_SECRET) before calling it.
+revoke execute on function public.save_agent_result(text,text,text,text,text,text,jsonb) from public, anon, authenticated;
+grant  execute on function public.save_agent_result(text,text,text,text,text,text,jsonb) to service_role;
 
 -- ---------- daily schedule (needs the pg_cron, pg_net and vault extensions) ----------
 -- Calls the track-prices edge function every day at 12:00 UTC. The bearer token is the project's anon key stored in Vault

@@ -5,6 +5,7 @@ const API = 'https://api.trello.com/1';
 const LIST = () => process.env.TRELLO_LIST_ID || '6b208f3b88f7920877313a22'; // "To investigate" on Fare/time practice
 
 module.exports = async function handler(req, res) {
+  if (require('./_guard')(req, res, { name: 'trello', limit: 10 })) return;
   res.setHeader('Cache-Control', 'no-store');
   res.setHeader('X-Content-Type-Options', 'nosniff');
   const key = (process.env.TRELLO_KEY || '').trim(), token = (process.env.TRELLO_TOKEN || '').trim(), list = LIST();
