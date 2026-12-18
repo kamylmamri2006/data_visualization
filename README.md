@@ -11,6 +11,8 @@ and a production audit.
 |---|---|
 | ![Search](docs/screenshots/search.jpg) | ![Tracked trips](docs/screenshots/tracked.jpg) |
 
+> A 2-page summary for readers in a hurry: [`docs/Fare-time-write-up.pdf`](docs/Fare-time-write-up.pdf).
+
 ## What you can do
 
 * **Search** a one-way route and date with live Google Flights fares. Every option is ranked by *real cost = fare + your time*; a slider says what one hour of your time is worth.
