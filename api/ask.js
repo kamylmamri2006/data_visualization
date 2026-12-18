@@ -2,7 +2,6 @@
 // from that table only (context + instructions + last three messages). The key stays in GEMINI_API_KEY.
 const FEED = 'https://csrskpnjarpvpkgdpcww.supabase.co/functions/v1/tracker-read';
 const ANON = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImNzcnNrcG5qYXJwdnBrZ2RwY3d3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTM3MzcxNDksImV4cCI6MjEwOTMxMzE0OX0.rciEYeGbu0qE-TfkprjTu2ZWboRH4PlT7A_wqA5Grys';
-const MODELS = ['gemini-flash-lite-latest', 'gemini-2.5-flash-lite', 'gemini-2.0-flash', 'gemini-flash-latest'];
 const NAMES = { MIA: 'Miami', LAX: 'Los Angeles', ORD: 'Chicago', SFO: 'San Francisco', ATL: 'Atlanta' };
 
 const CONTEXT = `Fare/time is my flight-price tracker. It watches one-way economy fares from New York (NYC) to 5 cities for travel on 2027-02-12. Every morning it saves the available flights, and it also keeps Google's lowest-fare history for each trip (about 61 days). Each trip has a budget I set. The table has one row per trip with these KPIs:
@@ -21,7 +20,7 @@ module.exports = async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
   res.setHeader('X-Content-Type-Options', 'nosniff');
   const key = (process.env.GEMINI_API_KEY || '').trim();
-  if (req.method === 'GET') return res.status(200).json({ configured: Boolean(key), models: MODELS });
+  if (req.method === 'GET') return res.status(200).json({ configured: Boolean(key), models: key ? await require('./_gemini').models(key) : [] });
   if (req.method !== 'POST') { res.setHeader('Allow', 'GET, POST'); return res.status(405).json({ error: 'Method not allowed' }); }
   if (req.headers['x-fare-time'] !== 'ask') return res.status(403).json({ error: 'Use the Ask your data box.' });
   if (!key) return res.status(503).json({ error: 'AI is not set up yet.' });
@@ -50,22 +49,10 @@ module.exports = async function handler(req, res) {
       };
     });
     const system = `${CONTEXT}\n\nINSTRUCTIONS\n${INSTRUCTIONS}\n\nTABLE (JSON, one row per trip):\n${JSON.stringify(table)}`;
-    const tried = [];
-    for (const model of MODELS) {
-      try {
-        const g = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
-          method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
-          body: JSON.stringify({ systemInstruction: { parts: [{ text: system }] }, contents: msgs.map(m => ({ role: m.role, parts: [{ text: m.text }] })), generationConfig: { temperature: 0.1, maxOutputTokens: 300 } }),
-          signal: AbortSignal.timeout(9000)
-        });
-        if (!g.ok) { tried.push(model + ':' + g.status); continue; }
-        const j = await g.json();
-        const c = ((j.candidates || [])[0] || {}).content;
-        const answer = c && c.parts ? c.parts.map(p => p.text || '').join('').trim() : '';
-        if (answer) return res.status(200).json({ answer, model, table });
-        tried.push(model + ':empty');
-      } catch (e) { tried.push(model + ':' + (e && e.name)); }
-    }
-    return res.status(502).json({ error: 'The AI service is busy right now. Try again in a moment.', tried });
+    const g = await require('./_gemini').generate(key,
+      { systemInstruction: { parts: [{ text: system }] }, contents: msgs.map(m => ({ role: m.role, parts: [{ text: m.text }] })), generationConfig: { temperature: 0.1, maxOutputTokens: 300 } },
+      j => { const c = ((j.candidates || [])[0] || {}).content; return (c && c.parts ? c.parts.map(p => p.text || '').join('').trim() : '') || null; });
+    if (g.out) return res.status(200).json({ answer: g.out, model: g.model, table });
+    return res.status(502).json({ error: g.config ? 'The AI service rejected the request (key or model problem). The owner needs to check the AI settings.' : 'The AI service is busy right now. Try again in a moment.', tried: g.tried });
   } catch (e) { return res.status(502).json({ error: 'Something went wrong. Try again in a moment.' }); }
 };

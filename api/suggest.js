@@ -2,7 +2,6 @@
 // four actions and writes a draft. This endpoint only PROPOSES; nothing is sent or changed here.
 const FEED = 'https://csrskpnjarpvpkgdpcww.supabase.co/functions/v1/tracker-read';
 const ANON = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImNzcnNrcG5qYXJwdnBrZ2RwY3d3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTM3MzcxNDksImV4cCI6MjEwOTMxMzE0OX0.rciEYeGbu0qE-TfkprjTu2ZWboRH4PlT7A_wqA5Grys';
-const MODELS = ['gemini-flash-lite-latest', 'gemini-2.5-flash-lite', 'gemini-2.0-flash', 'gemini-flash-latest'];
 const NAMES = { MIA: 'Miami', LAX: 'Los Angeles', ORD: 'Chicago', SFO: 'San Francisco', ATL: 'Atlanta' };
 const ACTIONS = ['email', 'budget', 'task', 'issue'];
 const cache = new Map();
@@ -43,20 +42,13 @@ module.exports = async function handler(req, res) {
     const hitCache = cache.get(ck); if (hitCache && Date.now() - hitCache.at < 600000) return res.status(200).json({ ...base, proposals: hitCache.proposals, cached: true });
 
     const user = 'Observations (JSON):\n' + JSON.stringify(top.map(x => ({ tripId: x.tripId, trip: x.route, ...x.observation })));
-    const tried = [];
-    for (const model of MODELS) {
-      try {
-        const g = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
-          method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
-          body: JSON.stringify({ systemInstruction: { parts: [{ text: SYSTEM }] }, contents: [{ role: 'user', parts: [{ text: user }] }], generationConfig: { temperature: 0.3, maxOutputTokens: 1500, responseMimeType: 'application/json' } }),
-          signal: AbortSignal.timeout(12000)
-        });
-        if (!g.ok) { tried.push(model + ':' + g.status); continue; }
-        const j = await g.json();
+    const g = await require('./_gemini').generate(key,
+      { systemInstruction: { parts: [{ text: SYSTEM }] }, contents: [{ role: 'user', parts: [{ text: user }] }], generationConfig: { temperature: 0.3, maxOutputTokens: 1500, responseMimeType: 'application/json' } },
+      (j, model) => {
         const c = ((j.candidates || [])[0] || {}).content;
         let text = c && c.parts ? c.parts.map(p => p.text || '').join('') : '';
         text = text.replace(/^```(?:json)?\s*|\s*```$/g, '').trim();
-        const arr = JSON.parse(text);
+        let arr; try { arr = JSON.parse(text); } catch (e) { return null; }      // not JSON: reject, try the next model
         const proposals = [];
         for (const x of top) {
           const p = (Array.isArray(arr) ? arr : []).find(o => Number(o.tripId) === x.tripId);
@@ -65,11 +57,9 @@ module.exports = async function handler(req, res) {
           if (p.action === 'budget' && !(nb >= 20 && nb <= 5000 && x.observation.budget_usd != null && nb !== x.observation.budget_usd)) { p.action = 'task'; nb = null; }
           proposals.push({ id: x.id, tripId: x.tripId, route: x.route, observation: x.observation, action: p.action, draft: { title: String(p.title || '').slice(0, 150), body: String(p.body || '').slice(0, 900), newBudget: nb }, rationale: String(p.rationale || '').slice(0, 250), model });
         }
-        if (!proposals.length) { tried.push(model + ':empty'); continue; }
-        cache.set(ck, { at: Date.now(), proposals });
-        return res.status(200).json({ ...base, proposals });
-      } catch (e) { tried.push(model + ':' + (e && e.name)); }
-    }
-    return res.status(200).json({ ...base, proposals: [], note: 'The AI is busy right now, so no suggestion yet. Reload to try again.', tried });
+        return proposals.length ? proposals : null;
+      }, { timeoutMs: 12000 });
+    if (g.out) { cache.set(ck, { at: Date.now(), proposals: g.out }); return res.status(200).json({ ...base, proposals: g.out }); }
+    return res.status(200).json({ ...base, proposals: [], note: g.config ? 'The AI settings need attention, so no suggestion yet.' : 'The AI is busy right now, so no suggestion yet. Reload to try again.', tried: g.tried });
   } catch (e) { return res.status(502).json({ error: 'Could not check the rule. Try again in a moment.' }); }
 };

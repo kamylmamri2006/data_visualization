@@ -58,7 +58,7 @@ Browser (static HTML/CSS/JS, Vercel)
 A full production-readiness audit (24 checks across data, software, AI and the agent) is in [`docs/AUDIT.md`](docs/AUDIT.md), with a scorecard,
 the evidence and **ten GitHub issues** for everything that failed. The two **high** findings were then **fixed and re-tested**:
 the n8n save now goes through a secret-protected edge function and the public key can no longer write ([#2](../../issues/2)), and every API route only
-answers requests from the app itself and is rate-limited ([#4](../../issues/4)). What is left are medium and low issues, listed openly.
+answers requests from the app itself and is rate-limited ([#4](../../issues/4)). The flaky AI ("busy" errors, [#6](../../issues/6)) was fixed too: the golden-set score went from 10/12 and 11/12 to 12/12 and 12/12. What is left are medium and low issues, listed openly.
 The audit states one residual risk plainly: without user accounts, a script that forges the `Origin` header is limited by the rate limit but not blocked.
 The Supabase *anon* key appears in the page code on purpose: it is a public key and, with RLS on and no policies, cannot read or write tables.
 

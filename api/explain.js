@@ -2,7 +2,6 @@
 // and returns the short explanation. The Gemini key lives only in the GEMINI_API_KEY env var.
 const FEED = 'https://csrskpnjarpvpkgdpcww.supabase.co/functions/v1/tracker-read';
 const ANON = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImNzcnNrcG5qYXJwdnBrZ2RwY3d3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTM3MzcxNDksImV4cCI6MjEwOTMxMzE0OX0.rciEYeGbu0qE-TfkprjTu2ZWboRH4PlT7A_wqA5Grys';
-const MODELS = ['gemini-flash-lite-latest', 'gemini-2.5-flash-lite', 'gemini-2.0-flash', 'gemini-flash-latest'];
 const INSTRUCTION = 'You explain dashboard figures to a business reader. Use only the figures provided and keep their units. In up to three sentences, describe what changed and suggest one possible reason, clearly labelled as a hypothesis. End with one thing the reader could check.';
 
 module.exports = async function handler(req, res) {
@@ -10,7 +9,7 @@ module.exports = async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
   res.setHeader('X-Content-Type-Options', 'nosniff');
   const key = (process.env.GEMINI_API_KEY || '').trim();
-  if (req.method === 'GET') return res.status(200).json({ configured: Boolean(key), models: MODELS });
+  if (req.method === 'GET') return res.status(200).json({ configured: Boolean(key), models: key ? await require('./_gemini').models(key) : [] });
   if (req.method !== 'POST') { res.setHeader('Allow', 'GET, POST'); return res.status(405).json({ error: 'Method not allowed' }); }
   if (req.headers['x-fare-time'] !== 'explain') return res.status(403).json({ error: 'Use the Explain with AI button.' });
   if (!key) return res.status(503).json({ error: 'AI is not set up yet.' });
@@ -34,23 +33,10 @@ module.exports = async function handler(req, res) {
       my_budget_usd: t.budget != null ? +t.budget : null
     };
     stage = 'ai';
-    const tried = [];
-    for (const model of MODELS) {
-      try {
-        const g = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
-          method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
-          body: JSON.stringify({ systemInstruction: { parts: [{ text: INSTRUCTION }] }, contents: [{ role: 'user', parts: [{ text: 'Figures: ' + JSON.stringify(figures) }] }],
-            generationConfig: { temperature: 0.3, maxOutputTokens: 400 } }),
-          signal: AbortSignal.timeout(9000)
-        });
-        if (!g.ok) { tried.push(model + ':' + g.status); continue; }
-        const j = await g.json();
-        const c = ((j.candidates || [])[0] || {}).content;
-        const answer = c && c.parts ? c.parts.map(p => p.text || '').join('').trim() : '';
-        if (answer) return res.status(200).json({ answer, figures, model });
-        tried.push(model + ':empty');
-      } catch (e) { tried.push(model + ':' + (e && e.name)); }
-    }
-    return res.status(502).json({ error: 'The AI service is busy right now. Try again in a moment.', tried });
+    const g = await require('./_gemini').generate(key,
+      { systemInstruction: { parts: [{ text: INSTRUCTION }] }, contents: [{ role: 'user', parts: [{ text: 'Figures: ' + JSON.stringify(figures) }] }], generationConfig: { temperature: 0.3, maxOutputTokens: 400 } },
+      j => { const c = ((j.candidates || [])[0] || {}).content; return (c && c.parts ? c.parts.map(p => p.text || '').join('').trim() : '') || null; });
+    if (g.out) return res.status(200).json({ answer: g.out, figures, model: g.model });
+    return res.status(502).json({ error: g.config ? 'The AI service rejected the request (key or model problem). The owner needs to check the AI settings.' : 'The AI service is busy right now. Try again in a moment.', tried: g.tried });
   } catch (e) { return res.status(502).json({ error: 'Something went wrong. Try again in a moment.', stage, reason: String(e && e.name || e) }); }
 };

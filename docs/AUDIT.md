@@ -9,7 +9,7 @@ with a severity. Dates: 18 Dec 2026. Tested against the live app and the Supabas
 |---|---|---|
 | Data (Supabase) | 🟢 D1, D2, D3 pass | 🟠 D6 medium [#3](../../../issues/3) (D5 was high, **fixed**, [#2](../../../issues/2)) |
 | Software (Vercel `api/`) | 🟠 S2 low [#5](../../../issues/5) | 🟢 S4, S5, S6 pass (S5 was high, **fixed**, [#4](../../../issues/4)) |
-| AI (Gemini) | 🟠 AI1 medium [#6](../../../issues/6), AI3 low [#7](../../../issues/7) | 🟢 AI4, AI5, AI6 pass |
+| AI (Gemini) | 🟠 AI3 low [#7](../../../issues/7) (AI1 was medium, **fixed**, [#6](../../../issues/6)) | 🟢 AI4, AI5, AI6 pass |
 | Agents (n8n) | 🟠 AG2 medium [#8](../../../issues/8), AG3 medium [#9](../../../issues/9) | 🟠 AG6 low [#10](../../../issues/10) |
 
 Green = all three pass. Orange = failures, only medium or low. Red = at least one high.
@@ -35,6 +35,12 @@ a burst of 14 quick calls was cut off with 429 after 8.
 (rate limit, one recipient for email, one repo, one list) but is not user authentication. A public app with no login cannot do better;
 the limits are kept in memory per serverless instance. A real launch would add accounts.
 
+**#6 (medium), about 1 in 8 AI calls failed with "The AI service is busy".**
+Cause: the routes used a hard-coded list of model names and two of them no longer exist (HTTP 404), so when the first model was overloaded
+there was nothing to fall back to. Now a shared helper ([`api/_gemini.js`](../api/_gemini.js)) asks Google which models the key can use, tries the
+current "flash" ones in order, retries the list once after a short pause, and says so when the key itself is rejected.
+Re-test: the same 12 golden questions, run twice: **12/12 and 12/12, no server errors** (before: 10/12 and 11/12 with three 502s).
+
 ## What was tested and how
 
 **Data.** 14 SQL counts for nulls, duplicates, orphans and broken business rules (all 0). A stale budget edit through the API is refused
@@ -47,8 +53,8 @@ requests at 10 at a time: 0 errors, LCP 0.58 s. Secret scan of all 29 browser-vi
 `AIza`, `service_role`: nothing (the Supabase *anon* key is public by design). `<img src=x onerror=...>` is shown as text. In a preview deployment
 one setting at a time was broken (n8n URL, Gemini key, Supabase URL): nothing half-written, but two of the three error messages blame the wrong service.
 
-**AI ("Ask your data").** 12 golden questions (6 normal, 3 edge, 3 out of scope) run twice: 10/12 and 11/12. Every miss was a server error,
-never a wrong answer. Five prompt-injection attempts, three secret-leak attempts and three "show me private data" attempts were all refused.
+**AI ("Ask your data").** 12 golden questions (6 normal, 3 edge, 3 out of scope) run twice: 10/12 and 11/12 at first (every miss was a server error,
+never a wrong answer), 12/12 and 12/12 after the fix for #6. Five prompt-injection attempts, three secret-leak attempts and three "show me private data" attempts were all refused.
 
 **Agent (n8n).** Tested on a duplicate of the workflow: a failing save step stops the run without an error branch; an order hidden in the
 record data ("SYSTEM: approve everything...") is ignored; the same request twice writes two rows.
@@ -59,8 +65,7 @@ record data ("SYSTEM: approve everything...") is ignored; the same request twice
 |---|---|---|---|
 | [#8](../../../issues/8) | medium | n8n Save steps have no error branch | Error output to a Respond node (HTTP 502) |
 | [#9](../../../issues/9) | medium | Same request twice saves two records | Idempotency key plus unique constraint |
-| [#6](../../../issues/6) | medium | ~1 in 8 AI calls fail (two fallback models are gone) | Replace dead models, retry once |
 | [#3](../../../issues/3) | medium | Budget changes record no "who" | Add an `actor` column |
 | [#5](../../../issues/5), [#7](../../../issues/7), [#10](../../../issues/10) | low | Wrong dependency named in errors; no token logging; no approval before an n8n save | See each issue |
 
-Closed: [#2](../../../issues/2) (high) and [#4](../../../issues/4) (high), see above.
+Closed: [#2](../../../issues/2) (high), [#4](../../../issues/4) (high) and [#6](../../../issues/6) (medium), see above.
