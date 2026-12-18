@@ -1,0 +1,38 @@
+// "Route and save": the SERVER builds the selected trip's record (plus an optional booking deadline typed by me),
+// sends it to my n8n decision tree, and returns the id of the row n8n saved in Supabase. It never reads the row itself:
+// the page reads the saved row through a separate request.
+const crypto = require('crypto');
+const FEED = 'https://csrskpnjarpvpkgdpcww.supabase.co/functions/v1/tracker-read';
+const ANON = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImNzcnNrcG5qYXJwdnBrZ2RwY3d3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTM3MzcxNDksImV4cCI6MjEwOTMxMzE0OX0.rciEYeGbu0qE-TfkprjTu2ZWboRH4PlT7A_wqA5Grys';
+const NAMES = { MIA: 'Miami', LAX: 'Los Angeles', ORD: 'Chicago', SFO: 'San Francisco', ATL: 'Atlanta' };
+
+module.exports = async function handler(req, res) {
+  res.setHeader('Cache-Control', 'no-store');
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  const base = (process.env.N8N_WEBHOOK_URL || '').trim(), secret = (process.env.N8N_WEBHOOK_SECRET || '').trim();
+  if (req.method !== 'POST') { res.setHeader('Allow', 'POST'); return res.status(405).json({ error: 'Method not allowed' }); }
+  if (req.headers['x-fare-time'] !== 'route') return res.status(403).json({ error: 'Use the Route and save button.' });
+  if (!base || !secret) return res.status(503).json({ error: 'n8n is not set up yet.' });
+  const url = base.replace(/[^/]+$/, 'fare-time-route');
+  const b = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : (req.body || {});
+  const id = Number(b.tripId);
+  if (!Number.isInteger(id) || id < 1) return res.status(400).json({ error: 'Unknown trip.' });
+  const deadline = String(b.bookingDeadline || '').trim();
+  if (deadline && !/^\d{4}-\d{2}-\d{2}$/.test(deadline)) return res.status(400).json({ error: 'Booking deadline must be a date (YYYY-MM-DD).' });
+  const requestId = crypto.randomUUID(), t0 = Date.now();
+  try {
+    const f = await fetch(FEED, { headers: { Authorization: 'Bearer ' + ANON, apikey: ANON }, signal: AbortSignal.timeout(12000) });
+    const t = ((await f.json()).trips || []).find(x => x.id === id);
+    if (!t) return res.status(404).json({ error: 'Trip not found.' });
+    const prices = (t.latest || []).map(x => +x[0]);
+    const record = { trip_id: t.id, route: `NYC to ${NAMES[t.destination] || t.destination}`, travel_date: t.travelDate, budget_usd: t.budget != null ? +t.budget : null, lowest_today_usd: prices.length ? Math.min(...prices) : null };
+    if (deadline) record.booking_deadline = deadline;
+    const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Fare-Secret': secret }, body: JSON.stringify({ projectName: record.route, requestId, selection: record, source: 'fare-time' }), signal: AbortSignal.timeout(55000) });
+    const j = await r.json().catch(() => ({}));
+    if (r.status === 401 || r.status === 403) return res.status(502).json({ error: 'n8n refused the secret (status ' + r.status + ').', requestId });
+    if (r.status === 404) return res.status(502).json({ error: 'The route workflow was not found in n8n (404). Is it published?', requestId });
+    if (r.status === 422 || j.saved === false) return res.status(422).json({ error: j.error || 'The assessment was invalid, so nothing was saved.', requestId });
+    if (!r.ok || !j.id) return res.status(502).json({ error: 'n8n did not confirm a saved row (status ' + r.status + ').', requestId });
+    return res.status(200).json({ id: j.id, status: j.status, record_kind: j.record_kind, requestId: j.requestId || requestId, sentBookingDeadline: Boolean(deadline), ms: Date.now() - t0 });
+  } catch (e) { return res.status(502).json({ error: 'No answer from n8n. Try again in a moment.', requestId }); }
+};

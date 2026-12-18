@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0f1729">
+<meta name="description" content="Real one-way fares from Google Flights: is the cheaper flight with a stop worth your time?">
+<title>Search · Fare vs time</title>
+<link rel="icon" href="./mark.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="./styles.css">
+<script src="./common.js" defer></script>
+<script src="./live.js" defer></script>
+<link rel="stylesheet" href="./simple.css">
+<script src="./simple.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="bar">
+  <a class="brand" href="./live.html" aria-label="Fare vs time, home">
+    <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="10" fill="#0f1729"/><path d="M7 20.5 25 12l-4.5 11-3.6-3.4-2.7 3.8-.7-5.5z" fill="#ff6a3d"/></svg>
+    <span>Fare<em>/</em>time</span>
+  </a>
+  <nav class="nav" aria-label="Pages">
+    <a href="./live.html" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>Search</a>
+    <a href="./tracked.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h4l3-7 4 14 3-7h4"/></svg>Tracked</a>
+    <a href="./"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 2 8l10 5 10-5z"/><path d="m2 16 10 5 10-5"/></svg>Course</a>
+  </nav>
+</header>
+
+<main id="main">
+  <section class="hero">
+    <h1>Cheaper flight, or <span>your time?</span></h1>
+    <p class="sub"><span class="pill live">Live Google Flights fares</span></p>
+    <form class="pass" id="form" aria-label="Trip search">
+      <div class="slot"><label for="from">From</label><input id="from" required autocomplete="off" spellcheck="false" value="JFK,LGA,EWR" list="airports" aria-describedby="codes"></div>
+      <div class="plane" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor" style="transform:rotate(90deg)"><path d="M21 15.5v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V8.5l-8 5v2l8-2.5V18l-2 1.5V21l3.5-1 3.5 1v-1.5L13 18v-5z"/></svg></div>
+      <div class="slot"><label for="to">To</label><input id="to" required autocomplete="off" spellcheck="false" value="MIA" list="airports"></div>
+      <div class="slot date"><label for="date">Date</label><input type="date" id="date" required></div>
+      <button type="submit" class="go" id="go"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>Check</button>
+    </form>
+    <p class="sr" id="codes">3-letter airport codes, up to 3 separated by commas.</p>
+    <div class="timeval">
+      <label for="tv">My time is worth</label>
+      <input class="range" type="range" id="tv" min="0" max="100" step="5" value="25">
+      <b id="tvv" class="num">$25/h</b>
+    </div>
+  </section>
+  <datalist id="airports">
+    <option value="JFK,LGA,EWR">New York (all)</option><option value="JFK">New York JFK</option><option value="LGA">New York LGA</option><option value="EWR">Newark</option>
+    <option value="MIA">Miami</option><option value="LAX">Los Angeles</option><option value="ORD">Chicago O'Hare</option><option value="SFO">San Francisco</option>
+    <option value="ATL">Atlanta</option><option value="BOS">Boston</option><option value="DEN">Denver</option><option value="SEA">Seattle</option><option value="LAS">Las Vegas</option><option value="AUS">Austin</option>
+  </datalist>
+
+  <div id="state" class="state"></div>
+
+  <div id="content" hidden>
+    <section class="verdict" id="verdict" aria-live="polite"></section>
+
+    <section class="kpis" aria-label="Key figures">
+      <article class="kpi"><i class="bar-i" style="background:var(--ns)"></i><h2>Cheapest nonstop</h2><p class="v" id="k-ns">—</p><p class="d" id="k-ns-d"></p></article>
+      <article class="kpi"><i class="bar-i" style="background:var(--cx)"></i><h2>Cheapest with stop</h2><p class="v" id="k-cx">—</p><p class="d" id="k-cx-d"></p></article>
+      <article class="kpi accent"><h2>Saved / extra hour <button type="button" class="help" aria-label="How is this calculated?" data-help="(Cheapest nonstop − cheapest with a stop) ÷ extra hours of travel. More than your time is worth? The stop pays off.">?</button></h2><p class="v" id="k-rate">—</p><p class="d" id="k-rate-d"></p></article>
+      <article class="kpi"><h2>Today's price <button type="button" class="help" aria-label="What is this?" data-help="Google Flights' own rating of today's lowest fare compared with what this route usually costs.">?</button></h2><p class="v" id="k-lvl">—</p><p class="d" id="k-lvl-d"></p></article>
+    </section>
+
+    <section class="grid2">
+      <article class="card">
+        <header><h2>Price vs time</h2><p>Lower-left wins</p></header>
+        <div class="chart" id="scatter" role="img"></div>
+        <div class="legend"><span><i class="sq ns"></i>Nonstop</span><span><i class="sq cx"></i>Stop</span><span><i class="ring"></i>Best for you</span></div>
+      </article>
+      <article class="card">
+        <header><h2>Price history</h2><p>Lowest fare for this date</p></header>
+        <div class="chart" id="history" role="img"></div>
+        <p class="hint" id="history-note"></p>
+      </article>
+    </section>
+
+    <article class="card list">
+      <header><h2>Every option</h2><p>Ranked by real cost = fare + your time</p></header>
+      <div class="tablewrap"><table class="otable" id="table"></table></div>
+    </article>
+    <p class="summary" id="foot"></p>
+  </div>
+</main>
+
+<footer class="foot">
+  <span>Fares from Google Flights via SerpApi · one-way economy, 1 adult, USD · confirm on the airline site before booking.</span>
+</footer>
+<div class="tip" id="tip" role="tooltip"></div>
+</body>
+</html>

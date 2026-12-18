@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0f1729">
+<meta name="description" content="Is the cheaper flight worth the inconvenience? Fare vs time trade-offs on three routes from JFK (synthetic course dataset).">
+<title>Course overview · Fare vs time</title>
+<link rel="icon" href="./mark.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="./styles.css">
+<link rel="stylesheet" href="./course.css">
+<script src="./data.js" defer></script>
+<script src="./course-data.js" defer></script>
+<script src="./app.js" defer></script>
+</head>
+<body data-page="overview">
+<a class="skip" href="#main">Skip to content</a>
+<header class="bar">
+  <a class="brand" href="./live.html" aria-label="Fare vs time, home">
+    <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="10" fill="#0f1729"/><path d="M7 20.5 25 12l-4.5 11-3.6-3.4-2.7 3.8-.7-5.5z" fill="#ff6a3d"/></svg>
+    <span>Fare<em>/</em>time</span>
+  </a>
+  <nav class="nav" aria-label="Pages">
+    <a href="./live.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>Search</a>
+    <a href="./tracked.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h4l3-7 4 14 3-7h4"/></svg>Tracked</a>
+    <a href="./" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 2 8l10 5 10-5z"/><path d="m2 16 10 5 10-5"/></svg>Course</a>
+  </nav>
+</header>
+
+<main id="main">
+  <section class="hero">
+    <h1>Is the stop <span>worth it?</span></h1>
+    <p class="sub"><span class="pill synth" title="All flights, airlines and fares are generated (seed 42). Not live quotes.">Synthetic course data</span></p>
+    <div class="chips" style="position:relative;z-index:1">
+      <span class="chip" style="background:var(--night2);border-color:rgba(255,255,255,.08);color:var(--on-night)">JFK → LAX · MIA · ORD</span>
+      <span class="chip" style="background:var(--night2);border-color:rgba(255,255,255,.08);color:var(--on-night)">Travel Jan 4–31, 2027</span>
+      <span class="chip" style="background:var(--night2);border-color:rgba(255,255,255,.08);color:var(--on-night)">Prices checked Dec 1 &amp; Dec 15</span>
+      <span class="chip" style="background:var(--night2);border-color:rgba(255,255,255,.08);color:var(--on-night)">One-way · USD</span>
+    </div>
+  </section>
+
+  <nav class="subnav" aria-label="Course levels">
+    <a href="./" data-keep="./" aria-current="page"><b>1</b>Overview</a>
+    <a href="./where.html" data-keep="./where.html"><b>2A</b>Where it pays</a>
+    <a href="./when.html" data-keep="./when.html"><b>2B</b>When it pays</a>
+    <a href="./detail.html" data-keep="./detail.html"><b>3</b>Flight detail</a>
+  </nav>
+
+  <form class="controls" id="filters" aria-label="Filters" onsubmit="return false" style="margin-top:14px">
+    <fieldset class="seg" aria-label="Price check">
+      <legend>Price check</legend>
+      <div class="segrow"><label><input type="radio" name="check" value="1" checked><span>Dec 15</span></label><label><input type="radio" name="check" value="0"><span>Dec 1</span></label></div>
+    </fieldset>
+    <label class="fld">From<input type="date" id="from" min="2027-01-04" max="2027-01-31" value="2027-01-04"></label>
+    <label class="fld">To<input type="date" id="to" min="2027-01-04" max="2027-01-31" value="2027-01-31"></label>
+    <label class="fld">Route<select id="route"><option value="">All routes</option><option value="1">JFK → LAX</option><option value="2">JFK → MIA</option><option value="3">JFK → ORD</option></select></label>
+    <label class="fld">Airline<select id="airline"><option value="">All airlines</option><option value="1">Fictional Airline 1</option><option value="2">Fictional Airline 2</option><option value="3">Fictional Airline 3</option></select></label>
+    <button type="button" id="reset" class="btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>Reset</button>
+  </form>
+  <p class="active" id="active" aria-live="polite"></p>
+
+  <div id="state" class="state" hidden></div>
+
+  <div id="content">
+    <section class="kpis" aria-label="Key figures">
+      <article class="kpi"><i class="bar-i" style="background:var(--ink)"></i>
+        <h2>Average fare <button type="button" class="help" aria-label="How is this calculated?" data-help="Sum of fares ÷ number of flight options in the current filters, for the selected price check. The change compares the same flights at the other price check.">?</button></h2>
+        <p class="v" id="k-fare">—</p><p class="d" id="k-fare-d"></p>
+      </article>
+      <article class="kpi accent">
+        <h2>Saved with 1 stop <button type="button" class="help" aria-label="How is this calculated?" data-help="Average nonstop fare − average 1-stop fare, same filters and price check. Shown as N/A if either group is empty.">?</button></h2>
+        <p class="v" id="k-save">—</p><p class="d" id="k-save-d"></p>
+      </article>
+      <article class="kpi"><i class="bar-i" style="background:var(--cx)"></i>
+        <h2>Extra time <button type="button" class="help" aria-label="How is this calculated?" data-help="Average 1-stop trip duration − average nonstop duration (including the layover).">?</button></h2>
+        <p class="v" id="k-time">—</p><p class="d" id="k-time-d"></p>
+      </article>
+      <article class="kpi"><i class="bar-i" style="background:var(--ns)"></i>
+        <h2>Saved / extra hour <button type="button" class="help" aria-label="How is this calculated?" data-help="Saving with 1 stop ÷ extra hours. Compare it with what an hour of your time is worth to you.">?</button></h2>
+        <p class="v" id="k-rate">—</p><p class="d" id="k-rate-d"></p>
+      </article>
+    </section>
+
+    <section class="grid2">
+      <article class="card">
+        <header><h2>Fares by travel date</h2><p>Daily average · both price checks</p></header>
+        <div class="chart" id="trend" role="img"></div>
+        <div class="legend"><span><i class="ln now"></i><b id="lg-now">Dec 15 check</b></span><span><i class="ln old"></i><b id="lg-old">Dec 1 check</b></span></div>
+        <details class="table-alt"><summary>View as table</summary><div id="trend-table"></div></details>
+        <a class="golink" href="./when.html" data-keep="./when.html">When does the stop pay off? By weekday <span aria-hidden="true">→</span></a>
+      </article>
+      <article class="card">
+        <header><h2>Nonstop vs 1 stop</h2><p>Average fare by route</p></header>
+        <div id="routes" class="routes"></div>
+        <div class="legend"><span><i class="sq ns"></i>Nonstop</span><span><i class="sq cx"></i>1 stop</span></div>
+        <a class="golink" href="./where.html" data-keep="./where.html">Where does the stop pay off? Route × airline <span aria-hidden="true">→</span></a>
+      </article>
+    </section>
+    <p class="summary" id="summary"></p>
+  </div>
+</main>
+
+<footer class="foot">
+  <span>Synthetic dataset v2 · seed 42 · 1,008 fare records (504 itineraries × 2 price checks) · snapshot, not live.</span>
+  <span>Built for the IE NYC Data Visualization course.</span>
+</footer>
+<div class="tip" id="tip" role="tooltip"></div>
+</body>
+</html>

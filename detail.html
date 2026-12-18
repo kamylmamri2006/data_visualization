@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0f1729">
+<meta name="description" content="Is the cheaper flight worth the inconvenience? Fare vs time trade-offs on three routes from JFK (synthetic course dataset).">
+<title>Flight explorer · Fare vs time</title>
+<link rel="icon" href="./mark.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="./styles.css">
+<link rel="stylesheet" href="./course.css">
+<script src="./data.js" defer></script>
+<script src="./course-data.js" defer></script>
+<script src="./detail.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="bar">
+  <a class="brand" href="./live.html" aria-label="Fare vs time, home">
+    <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="10" fill="#0f1729"/><path d="M7 20.5 25 12l-4.5 11-3.6-3.4-2.7 3.8-.7-5.5z" fill="#ff6a3d"/></svg>
+    <span>Fare<em>/</em>time</span>
+  </a>
+  <nav class="nav" aria-label="Pages">
+    <a href="./live.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>Search</a>
+    <a href="./tracked.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h4l3-7 4 14 3-7h4"/></svg>Tracked</a>
+    <a href="./" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 2 8l10 5 10-5z"/><path d="m2 16 10 5 10-5"/></svg>Course</a>
+  </nav>
+</header>
+
+<main id="main">
+  <section class="hero">
+    <h1>Which flights are <span>behind it?</span></h1>
+    <p class="sub"><span class="pill synth" title="All flights, airlines and fares are generated (seed 42). Not live quotes.">Synthetic course data</span> &nbsp;Every flight option, same filters as the overview</p>
+  </section>
+
+  <nav class="subnav" aria-label="Course levels">
+    <a href="./" data-keep="./"><b>1</b>Overview</a>
+    <a href="./where.html" data-keep="./where.html"><b>2A</b>Where it pays</a>
+    <a href="./when.html" data-keep="./when.html"><b>2B</b>When it pays</a>
+    <a href="./detail.html" data-keep="./detail.html" aria-current="page"><b>3</b>Flight detail</a>
+  </nav>
+  <p class="crumb" id="crumb"></p>
+  <form class="controls" id="filters" aria-label="Filters" onsubmit="return false" style="margin-top:10px">
+    <fieldset class="seg" aria-label="Price check">
+      <legend>Price check</legend>
+      <div class="segrow"><label><input type="radio" name="check" value="1" checked><span>Dec 15</span></label><label><input type="radio" name="check" value="0"><span>Dec 1</span></label></div>
+    </fieldset>
+    <label class="fld">From<input type="date" id="from" min="2027-01-04" max="2027-01-31" value="2027-01-04"></label>
+    <label class="fld">To<input type="date" id="to" min="2027-01-04" max="2027-01-31" value="2027-01-31"></label>
+    <label class="fld">Route<select id="route"><option value="">All routes</option><option value="1">JFK → LAX</option><option value="2">JFK → MIA</option><option value="3">JFK → ORD</option></select></label>
+    <label class="fld">Airline<select id="airline"><option value="">All airlines</option><option value="1">Fictional Airline 1</option><option value="2">Fictional Airline 2</option><option value="3">Fictional Airline 3</option></select></label>
+    <button type="button" id="reset" class="btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>Reset</button>
+  </form>
+  <p class="active" id="active" aria-live="polite"></p>
+
+  <div id="state" class="state" hidden></div>
+
+  <div id="content">
+    <div class="ctx" id="ctx" aria-label="Selection from the diagnostic view"></div>
+    <section class="recon2" id="recon" aria-label="These flights add up to"></section>
+    <section class="explore">
+      <article class="card">
+        <header><h2>Flights</h2><p id="count" aria-live="polite"></p></header>
+        <div class="tools">
+          <label class="fld grow">Search<input id="q" type="search" placeholder="ID, date (Jan 15), Fri, MIA, Airline 3, nonstop…" autocomplete="off"></label>
+          <label class="fld">Sort by<select id="sort"><option value="day">Travel date</option><option value="fare">Fare</option><option value="duration">Duration</option><option value="change">Price change</option><option value="id">ID</option></select></label>
+          <button type="button" class="btn dirbtn" id="dir" aria-label="Sort direction">↑ Low → high</button>
+        </div>
+        <div class="tablewrap"><table class="records xt" id="tbl"></table></div>
+        <div class="pager" id="pager"></div>
+      </article>
+      <article class="card panel" id="panel" aria-live="polite"></article>
+    </section>
+  </div>
+</main>
+
+<footer class="foot">
+  <span>Synthetic dataset v2 · seed 42 · 1,008 fare records · same KPI definitions as the overview.</span>
+  <span>Built for the IE NYC Data Visualization course.</span>
+</footer>
+<div class="tip" id="tip" role="tooltip"></div>
+</body>
+</html>

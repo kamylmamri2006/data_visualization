@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0f1729">
+<meta name="description" content="Is the cheaper flight worth the inconvenience? Fare vs time trade-offs on three routes from JFK (synthetic course dataset).">
+<title>Insights · Fare vs time</title>
+<link rel="icon" href="./mark.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="./styles.css">
+<link rel="stylesheet" href="./course.css">
+<script src="./data.js" defer></script>
+<script src="./course-data.js" defer></script>
+<script src="./insights.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="bar">
+  <a class="brand" href="./live.html" aria-label="Fare vs time, home">
+    <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="10" fill="#0f1729"/><path d="M7 20.5 25 12l-4.5 11-3.6-3.4-2.7 3.8-.7-5.5z" fill="#ff6a3d"/></svg>
+    <span>Fare<em>/</em>time</span>
+  </a>
+  <nav class="nav" aria-label="Pages">
+    <a href="./live.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>Search</a>
+    <a href="./tracked.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h4l3-7 4 14 3-7h4"/></svg>Tracked</a>
+    <a href="./" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 2 8l10 5 10-5z"/><path d="m2 16 10 5 10-5"/></svg>Course</a>
+  </nav>
+</header>
+
+<main id="main">
+  <section class="hero">
+    <h1>So, is the stop <span>worth it?</span></h1>
+    <p class="sub"><span class="pill synth" title="All flights, airlines and fares are generated (seed 42). Not live quotes.">Synthetic course data</span> &nbsp;3 findings from this scenario + what to do next</p>
+  </section>
+
+  <nav class="subnav" aria-label="Course levels">
+    <a href="./" data-keep="./"><b>1</b>Overview</a>
+    <a href="./where.html" data-keep="./where.html"><b>2A</b>Where it pays</a>
+    <a href="./when.html" data-keep="./when.html"><b>2B</b>When it pays</a>
+    <a href="./detail.html" data-keep="./detail.html"><b>3</b>Flight detail</a>
+    <a href="./insights.html" aria-current="page"><b>4</b>Insights</a>
+  </nav>
+  <p class="active">Fixed context for every number below: <b>Dec 15</b> price check · travel <b>Jan 4–31, 2027</b> · <b>all routes</b> · <b>all airlines</b> — <b>504</b> flight options. These describe the generated scenario, not the real market.</p>
+  <div id="state" class="state" hidden></div>
+  <div id="content">
+    <section class="insights" id="insights"></section>
+    <article class="card" style="margin-top:12px">
+      <header><h2>Insight 3 up close: each day's saving with a stop</h2><p>One dot per travel date · same airline, same day · right of the line = the stop is cheaper</p></header>
+      <div class="chart" id="strip" role="img"></div>
+      <div class="legend"><span><i class="sq cx"></i>Stop cheaper</span><span><i class="sq" style="background:var(--old)"></i>Stop not cheaper</span></div>
+    </article>
+    <section class="decide">
+      <article class="card">
+        <header><h2>From findings to decisions</h2><p>Facts → possible reason → what to do</p></header>
+        <div class="tablewrap"><table class="records" id="dtable"></table></div>
+      </article>
+      <article class="card first">
+        <header><h2>First step</h2><p>Measurable, with a guardrail</p></header>
+        <dl class="facts one" id="first"></dl>
+      </article>
+    </section>
+  </div>
+</main>
+
+<footer class="foot">
+  <span>Synthetic dataset v2 · seed 42 · 1,008 fare records · same KPI definitions as the overview.</span>
+  <span>Built for the IE NYC Data Visualization course.</span>
+</footer>
+<div class="tip" id="tip" role="tooltip"></div>
+</body>
+</html>

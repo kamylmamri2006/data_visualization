@@ -1,0 +1,10 @@
+# secrets and local files: never commit these
+.env
+.env.*
+!.env.example
+*.pem
+.vercel/
+node_modules/
+.DS_Store
+mock-*.json
+live.css
