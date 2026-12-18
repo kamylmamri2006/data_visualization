@@ -39,7 +39,7 @@ the limits are kept in memory per serverless instance. A real launch would add a
 
 **Data.** 14 SQL counts for nulls, duplicates, orphans and broken business rules (all 0). A stale budget edit through the API is refused
 with HTTP 409. The fare table was multiplied 1,000x (811,000 rows) and the dashboard query timed: 1.4 s without the index, 0.16 s with
-`fare_options_watch_id_checked_at_idx` (the real table has it). Security Advisor: 0 errors. Direct writes with the public key are refused,
+`fare_options_watch_id_checked_at_idx` (the real table has it). Security Advisor: 0 errors (4 warnings at the time; after fixing #2 only the 2 warnings for `metro_status` remain, a read-only summary used by another course exercise, which is intended). Direct writes with the public key are refused,
 except through `save_agent_result` (see below). The last budget change records when, old value, new value and why, but not who.
 
 **Software.** 35 bad inputs (-1, 0, 999999999, abc, empty, too long) sent to the server with curl: 34 refused with a clear message. 300 read
